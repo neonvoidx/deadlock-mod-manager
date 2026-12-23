@@ -17,12 +17,14 @@ import type { ProfileConflicts } from "@/types/generated/ProfileConflicts";
 
 const PROFILE_CONFLICTS_QUERY_KEY = ["profile-conflicts"] as const;
 
-export const useProfileConflicts = () => {
+export const useProfileConflicts = (enabled = true) => {
   const profileFolder = useActiveProfileFolder();
   const localMods = usePersistedStore((state) => state.localMods);
   const signature = useMemo(() => enabledModsSignature(localMods), [localMods]);
 
   const query = useQuery({
+    enabled,
+    networkMode: "always",
     queryKey: [...PROFILE_CONFLICTS_QUERY_KEY, profileFolder, signature],
     queryFn: () =>
       invoke<ProfileConflicts>("get_profile_conflicts", { profileFolder }),

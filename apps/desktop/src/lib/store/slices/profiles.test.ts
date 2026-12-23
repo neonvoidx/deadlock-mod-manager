@@ -1179,3 +1179,25 @@ describe("mods a profile import installed", () => {
     ).toEqual([["43", [base]]]);
   });
 });
+
+it("keeps the installation profile mounted until CompLock releases it", async () => {
+  const store = createTestStore();
+  store.setState({
+    profiles: {
+      [defaultProfileId]: profileFor("default"),
+      [secondaryProfileId]: profileFor("secondary"),
+    },
+    activeProfileId: secondaryProfileId,
+    applyingCompLock: true,
+  });
+  const result = await store.getState().switchToProfile(defaultProfileId);
+  expect(result.errors.length).toBeGreaterThan(0);
+  expect(await store.getState().deleteProfile(secondaryProfileId)).toBe(
+    "installing",
+  );
+  expect(store.getState().activeProfileId).toBe(secondaryProfileId);
+  store.setState({ applyingCompLock: false });
+  expect(
+    (await store.getState().switchToProfile(defaultProfileId)).errors,
+  ).toEqual([]);
+});

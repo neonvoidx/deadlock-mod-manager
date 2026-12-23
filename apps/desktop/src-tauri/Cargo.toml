@@ -58,6 +58,7 @@ sevenz-rust2 = "0.21.4"
 steamlocate = "2.0.1"
 tauri-plugin-deep-link = "3.0.0-alpha.3"
 sha2 = "0.10"
+ring = "0.17"
 md-5 = "0.10"
 chrono = { version = "0.4", features = ["serde"] }
 dotenvy = "0.15"

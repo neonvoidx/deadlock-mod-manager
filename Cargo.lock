@@ -1610,6 +1610,7 @@ dependencies = [
  "raw-window-handle",
  "regex",
  "reqwest 0.12.28",
+ "ring",
  "semver",
  "serde",
  "serde_json",

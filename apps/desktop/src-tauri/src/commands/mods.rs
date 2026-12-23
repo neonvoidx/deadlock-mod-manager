@@ -92,12 +92,20 @@ pub async fn uninstall_mod(
 
 #[tauri::command]
 pub async fn purge_mod(
+  keep_download: Option<bool>,
   mod_id: String,
   vpks: Vec<String>,
   profile_folder: Option<String>,
   guard_permit: Option<String>,
 ) -> Result<Option<KeptChoices>, Error> {
   crate::game_guard::ensure_game_idle_locked("purge_mod", guard_permit.as_deref())?;
+  if keep_download == Some(true) {
+    MANAGER
+      .lock()
+      .unwrap()
+      .remove_mod_vpks(&mod_id, &vpks, profile_folder)?;
+    return Ok(None);
+  }
   let game_path = {
     let mod_manager = MANAGER.lock().unwrap();
     mod_manager.get_steam_manager().get_game_path().cloned()

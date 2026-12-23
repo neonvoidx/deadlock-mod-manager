@@ -29,9 +29,11 @@ import { HistoryVideoRow } from "./history-video-row";
 const HistoryRow = ({
   entry,
   isCurrent,
+  paused,
 }: {
   entry: PerfConfigHistoryEntry;
   isCurrent: boolean;
+  paused: boolean;
 }) => {
   const { t } = useTranslation();
   const userConfigs = usePersistedStore((state) => state.perfUserConfigs);
@@ -88,7 +90,7 @@ const HistoryRow = ({
       )}
       {entry.request && !isCurrent && (
         <Button
-          disabled={request === null}
+          disabled={paused || request === null}
           icon={<ArrowCounterClockwiseIcon aria-hidden />}
           isLoading={applyMutation.isPending}
           onClick={() => {
@@ -142,6 +144,7 @@ export const HistoryTab = () => {
           isConfigHistoryEntry(entry) ? (
             <HistoryRow
               entry={entry}
+              paused={currentConfigId?.startsWith("complock:") ?? false}
               isCurrent={
                 entry === latestConfigEntry &&
                 entry.action === "applied" &&

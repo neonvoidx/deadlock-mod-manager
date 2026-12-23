@@ -21,6 +21,7 @@ import {
   DownloadIcon,
   FlagIcon,
   GaugeIcon,
+  SlidersHorizontalIcon,
   GearIcon,
   GlobeHemisphereWestIcon,
   HammerIcon,
@@ -157,6 +158,14 @@ const getSidebarItems = (t: (key: string) => string): SidebarItem[] => {
       tooltipLabel: t("navigation.getMods"),
       url: "/mods",
       icon: MagnifyingGlassIcon,
+      group: "mods",
+    },
+    {
+      id: "complock",
+      title: () => <span>{t("navigation.complock")}</span>,
+      tooltipLabel: t("navigation.complock"),
+      url: "/complock",
+      icon: SlidersHorizontalIcon,
       group: "mods",
     },
     {

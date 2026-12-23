@@ -4,6 +4,8 @@ import {
   TabsList,
   TabsTrigger,
 } from "@deadlock-mods/ui/components/tabs";
+import { PausedPerformance } from "@/components/performance/paused-performance";
+import { usePerfStatus } from "@/hooks/performance/use-perf-queries";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -27,6 +29,7 @@ import { useLogVideoChanges } from "@/hooks/performance/use-log-video-changes";
 
 const PerformancePage = () => {
   const { t } = useTranslation();
+  const { data: status } = usePerfStatus();
   const { tab, setTab } = usePerformanceUi();
   useLogVideoChanges();
   // The editor is costly to mount, so once opened it stays mounted (hidden)
@@ -34,6 +37,9 @@ const PerformancePage = () => {
   const [editorOpened, setEditorOpened] = useState(tab === "editor");
   if (tab === "editor" && !editorOpened) setEditorOpened(true);
 
+  if (status?.desired?.request.configId.startsWith("complock:")) {
+    return <PausedPerformance />;
+  }
   return (
     <div className='w-full overflow-y-auto px-4 pb-6'>
       <PerformanceHeader />

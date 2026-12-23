@@ -46,6 +46,7 @@ type ProfileSyncResult = "synced" | "skipped" | "failed";
 export interface ProfilesState {
   profiles: Record<ProfileId, ModProfile>;
   activeProfileId: ProfileId;
+  applyingCompLock: boolean;
   isSwitching: boolean;
   isSyncingProfiles: boolean;
   pendingDefaultProfileSwitch: boolean;
@@ -635,6 +636,7 @@ export const createProfilesSlice: StateCreator<
     [DEFAULT_PROFILE_ID]: createDefaultProfile(),
   },
   activeProfileId: DEFAULT_PROFILE_ID,
+  applyingCompLock: false,
   isSwitching: false,
   isSyncingProfiles: false,
   pendingDefaultProfileSwitch: false,
@@ -643,7 +645,12 @@ export const createProfilesSlice: StateCreator<
 
   openProfileReinstall: () => {
     const state = get();
-    if (state.isSwitching || state.isSyncingProfiles || state.profileReinstall)
+    if (
+      state.applyingCompLock ||
+      state.isSwitching ||
+      state.isSyncingProfiles ||
+      state.profileReinstall
+    )
       return;
     set({ profileReinstall: "review" });
   },
@@ -723,7 +730,10 @@ export const createProfilesSlice: StateCreator<
     }
 
     const isDeletingActiveProfile = activeProfileId === profileId;
-    if (isDeletingActiveProfile && get().profileReinstall === "active")
+    if (
+      get().applyingCompLock ||
+      (isDeletingActiveProfile && get().profileReinstall === "active")
+    )
       return "installing";
     const fallbackProfile =
       profiles[DEFAULT_PROFILE_ID] ?? createDefaultProfile();
@@ -1017,7 +1027,11 @@ export const createProfilesSlice: StateCreator<
       };
     }
 
-    if (state.isSwitching || state.profileReinstall === "active") {
+    if (
+      state.applyingCompLock ||
+      state.isSwitching ||
+      state.profileReinstall === "active"
+    ) {
       return {
         disabledMods: [],
         enabledMods: [],
@@ -1508,7 +1522,12 @@ export const createProfilesSlice: StateCreator<
 
   syncProfilesWithFilesystem: async () => {
     const { isSyncingProfiles, isSwitching, profileReinstall } = get();
-    if (isSyncingProfiles || isSwitching || profileReinstall === "active")
+    if (
+      get().applyingCompLock ||
+      isSyncingProfiles ||
+      isSwitching ||
+      profileReinstall === "active"
+    )
       return "skipped";
     set({ isSyncingProfiles: true });
     try {

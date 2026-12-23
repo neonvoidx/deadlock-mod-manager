@@ -21,6 +21,7 @@ import Downloads from "./pages/downloads";
 import Modding from "./pages/modding";
 
 import Mod from "./pages/mod";
+import CompLock from "./pages/complock";
 import Performance from "./pages/performance";
 import { ModPages } from "./pages/mod-pages";
 import { GetMaps } from "./pages/mods";
@@ -95,6 +96,7 @@ ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
               <Route element={<Mod />} path='/mods/:id' />
               <Route element={<Author />} path='/authors/:id' />
               <Route element={<Collection />} path='/collections/:id' />
+              <Route element={<CompLock />} path='/complock' />
               <Route element={<Downloads />} path='/downloads' />
               <Route
                 element={

@@ -216,6 +216,7 @@ const createPersistedStore = (storage: StateStorage) => {
           const {
             modProgress: _modProgress,
             batchUpdateProgress: _batchUpdateProgress,
+            applyingCompLock: _applyingCompLock,
             isSwitching: _isSwitching,
             isSyncingProfiles: _isSyncingProfiles,
             profileReinstall: _profileReinstall,

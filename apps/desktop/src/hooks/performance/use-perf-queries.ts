@@ -95,6 +95,7 @@ export const usePerfStatus = (enabled = true) =>
   useQuery({
     queryKey: perfQueryKeys.status(),
     queryFn: getPerfStatus,
+    networkMode: "always",
     enabled,
     refetchOnWindowFocus: true,
     meta: { skipGlobalErrorHandler: true },

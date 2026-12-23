@@ -13,6 +13,7 @@ const metadataSchema = z.object({
   link: z.string().nullish(),
   category: z.string().nullish(),
   mapName: z.string().nullish(),
+  installSource: z.string().nullish(),
 });
 
 export const readLocalModMetadata = async (modId: string) => {
@@ -32,7 +33,7 @@ export const readLocalModMetadata = async (modId: string) => {
   if (metadata.id !== modId) {
     throw new Error("Local mod metadata ID mismatch");
   }
-  return {
+  const details = {
     name: metadata.name,
     author: metadata.author ?? "",
     description: metadata.description ?? null,
@@ -41,4 +42,6 @@ export const readLocalModMetadata = async (modId: string) => {
     isMap: metadata.category === ModCategory.MAPS,
     metadata: metadata.mapName ? { mapName: metadata.mapName } : null,
   };
+  if (!metadata.installSource) return details;
+  return { ...details, installSource: metadata.installSource };
 };

@@ -17,8 +17,8 @@ use super::patch::{self, OverlayPlan};
 use super::resolve::{self, ResolveOptions};
 use super::types::{
   CatalogSummary, CommunityConfigSummary, DesiredOverlay, EntryStatus, PerfApplyRequest,
-  PerfApplyResult, PerfConfigSource, PerfStatus, PresetSourceInfo, PresetSummary, ResolvedConfig,
-  VideoSetting,
+  PerfApplyResult, PerfConfigDefinition, PerfConfigSource, PerfStatus, PresetFallback,
+  PresetSourceInfo, PresetSummary, ResolvedConfig, VideoSetting,
 };
 use super::video::{self, ChangedKeys};
 use super::{gameinfo_path, store};
@@ -150,7 +150,78 @@ pub fn apply(
   request: PerfApplyRequest,
   remove_foreign: bool,
 ) -> Result<PerfApplyResult, Error> {
+  if is_complock(&request) || active_complock(ctx).is_some() {
+    return Err(Error::PerformanceConfig(
+      "Turn off CompLock engine settings first.".into(),
+    ));
+  }
   apply_with(ctx, request, remove_foreign, HandEdits::Overwrite)
+}
+
+fn is_complock(request: &PerfApplyRequest) -> bool {
+  request.config_id.starts_with("complock:")
+}
+
+fn active_complock(ctx: &PerfContext) -> Option<DesiredOverlay> {
+  store::load(ctx.app_data_dir).filter(|choice| is_complock(&choice.request))
+}
+
+pub fn apply_complock(
+  ctx: &PerfContext,
+  request: PerfApplyRequest,
+) -> Result<PerfApplyResult, Error> {
+  apply_with(ctx, request, false, HandEdits::Keep)
+}
+
+pub fn restore_complock(ctx: &PerfContext) -> Result<PerfStatus, Error> {
+  let Some(choice) = active_complock(ctx) else {
+    return status(ctx);
+  };
+  let Some(mut previous) = choice.suspended else {
+    return clear_choice(ctx);
+  };
+  if let PerfConfigSource::Preset { id } = &previous.source
+    && ctx.catalog.preset(id).is_none()
+    && let Some(fallback) = choice.preset_fallback
+  {
+    previous.source = PerfConfigSource::Inline {
+      definition: fallback.definition,
+    };
+  }
+  Ok(apply_with(ctx, previous, false, HandEdits::Keep)?.status)
+}
+
+fn preserved_config(
+  ctx: &PerfContext,
+  next: &PerfApplyRequest,
+) -> Result<(Option<PerfApplyRequest>, Option<PresetFallback>), Error> {
+  let Some(current) = store::load(ctx.app_data_dir) else {
+    return Ok((None, None));
+  };
+  if !is_complock(next) {
+    let fallback = current.preset_fallback.filter(|f| {
+      matches!(&next.source, PerfConfigSource::Inline { definition } if definition == &f.definition)
+    });
+    return Ok((None, fallback));
+  }
+  if is_complock(&current.request) {
+    return Ok((current.suspended, current.preset_fallback));
+  }
+  // Catalog updates can retire a preset while CompLock is active.
+  let request = current.request;
+  let fallback = match &request.source {
+    PerfConfigSource::Inline { .. } => current.preset_fallback,
+    PerfConfigSource::Preset { .. } => Some(PresetFallback {
+      credits: credits(ctx.catalog, &request.source),
+      definition: PerfConfigDefinition {
+        id: request.config_id.clone(),
+        name: request.name.clone(),
+        entries: resolve::entries_for_source(ctx.catalog, &request.source)?,
+        video_settings: video_settings_for(ctx.catalog, &request),
+      },
+    }),
+  };
+  Ok((Some(request), fallback))
 }
 
 /// [`apply`], keeping video.txt values changed in game since we wrote them
@@ -172,6 +243,7 @@ fn apply_with(
   let live = LiveGameinfo::parse(&base)?;
   let entries = resolve::entries_for_source(ctx.catalog, &request.source)?;
   let resolved = resolve::resolve(ctx.catalog, &entries, &live, &resolve_options(&request));
+  let (suspended, preset_fallback) = preserved_config(ctx, &request)?;
   let plan = OverlayPlan {
     config_id: &request.config_id,
     name: &request.name,
@@ -181,7 +253,10 @@ fn apply_with(
       .iter()
       .filter(|entry| entry.status.is_written())
       .collect(),
-    credits: credits(ctx.catalog, &request.source),
+    credits: match &preset_fallback {
+      Some(fallback) if !is_complock(&request) => fallback.credits.clone(),
+      _ => credits(ctx.catalog, &request.source),
+    },
   };
   let updated = if plan.entries.is_empty() {
     base
@@ -194,7 +269,10 @@ fn apply_with(
     HandEdits::Keep => ChangedKeys::Keep,
     HandEdits::Overwrite => ChangedKeys::Overwrite,
   };
+  // Store both choices in the same atomic write, including on launch-time reapply.
   let desired = DesiredOverlay {
+    suspended,
+    preset_fallback,
     request,
     rev: resolved.rev.clone(),
     applied_at: chrono::Utc::now().to_rfc3339(),
@@ -205,6 +283,11 @@ fn apply_with(
   let video = save_choice_then(ctx.app_data_dir, &desired, || {
     if updated != original {
       write_gameinfo(&path, &original, &updated)?;
+    }
+    // CompLock owns only gameinfo. Applying an empty video config would
+    // discard the ownership record needed to preserve in-game edits on restore.
+    if is_complock(&desired.request) {
+      return Ok(super::types::VideoOutcome::Skipped);
     }
     video::apply(
       ctx.app_data_dir,
@@ -235,6 +318,15 @@ fn apply_with(
 /// leave its overlay in a file we can't reach, with nothing left that says
 /// what wrote it.
 pub fn remove(ctx: &PerfContext) -> Result<PerfStatus, Error> {
+  if active_complock(ctx).is_some() {
+    return Err(Error::PerformanceConfig(
+      "Turn off CompLock engine settings first.".into(),
+    ));
+  }
+  clear_choice(ctx)
+}
+
+fn clear_choice(ctx: &PerfContext) -> Result<PerfStatus, Error> {
   let path = gameinfo_path(game_folder(ctx)?);
   if let Some(original) = read_if_exists(&path)? {
     write_stripped(&path, &original)?;

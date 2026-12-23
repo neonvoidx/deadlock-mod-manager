@@ -162,7 +162,13 @@ export const useModProcessor = () => {
     category: ModCategory,
     detectedSource: ModSource,
     // Callers adding several mods at once report them together.
-    { announce = true }: { announce?: boolean } = {},
+    {
+      announce = true,
+      onAllocated,
+    }: {
+      announce?: boolean;
+      onAllocated?: (id: string) => void;
+    } = {},
   ): Promise<string | null> => {
     setProcessing(true, t("addMods.validatingMetadata"));
 
@@ -173,6 +179,7 @@ export const useModProcessor = () => {
 
     setProcessing(true, t("addMods.creatingDirectories"));
     await ensureDirectory(modsRoot);
+    onAllocated?.(modId);
     await ensureDirectory(modDir);
     await ensureDirectory(filesDir);
 

@@ -38,6 +38,8 @@ export type GuardedCommand =
   | "install_mod_fonts"
   | "resync_profile_shards"
   | "download_deadworks_content"
+  | "complock_apply"
+  | "complock_restore"
   | "perf_apply"
   | "perf_remove"
   | "perf_reapply"

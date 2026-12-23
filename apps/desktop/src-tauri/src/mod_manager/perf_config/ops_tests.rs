@@ -575,3 +575,118 @@ fn sync_writes_video_settings_to_a_video_txt_that_appeared_since() {
     ReapplyOutcome::AlreadyInSync
   );
 }
+
+#[test]
+fn complock_suspends_once_and_restores_after_a_game_update() {
+  let setup = Setup::new(&fixture(CURRENT_STOCK));
+  let ctx = setup.ctx();
+  let original = preset_request("synthetic");
+  apply(&ctx, original.clone(), false).unwrap();
+  let mut pack = original.clone();
+  pack.config_id = "complock:1".into();
+  apply_complock(&ctx, pack.clone()).unwrap();
+  assert!(apply(&ctx, original.clone(), false).is_err());
+  assert!(remove(&ctx).is_err());
+  pack.config_id = "complock:2".into();
+  apply_complock(&ctx, pack).unwrap();
+  setup.replace_gameinfo(&fixture(CURRENT_STOCK));
+  assert_eq!(
+    reapply_desired(&ctx, HandEdits::Keep),
+    ReapplyOutcome::Applied
+  );
+  let restored = restore_complock(&ctx).unwrap();
+  assert_eq!(restored.desired.unwrap().request, original);
+  assert!(restored.in_sync);
+}
+
+#[test]
+fn complock_keeps_video_edits_made_during_suspension() {
+  let setup = Setup::new(&fixture(CURRENT_STOCK));
+  let video = setup.game_path.join("video.txt");
+  let contents =
+    |n: u32| format!("\"video.cfg\"\n{{\n\t\"setting.r_citadel_shadow_quality\"\t\t\"{n}\"\n}}\n");
+  fs::write(&video, contents(3)).unwrap();
+  let ctx = PerfContext {
+    video_path: Some(video.clone()),
+    ..setup.ctx()
+  };
+  let previous = PerfApplyRequest {
+    source: PerfConfigSource::Inline {
+      definition: PerfConfigDefinition {
+        id: "video".into(),
+        name: "Video".into(),
+        entries: vec![],
+        video_settings: vec![VideoSetting {
+          key: "r_citadel_shadow_quality".into(),
+          value: "0".into(),
+          label: None,
+          display: None,
+        }],
+      },
+    },
+    ..preset_request("synthetic")
+  };
+  apply(&ctx, previous, false).unwrap();
+  let pack = PerfApplyRequest {
+    config_id: "complock:1".into(),
+    write_video: false,
+    ..preset_request("synthetic")
+  };
+  apply_complock(&ctx, pack).unwrap();
+  fs::write(&video, contents(2)).unwrap();
+  restore_complock(&ctx).unwrap();
+  assert_eq!(fs::read_to_string(video).unwrap(), contents(2));
+}
+
+#[test]
+fn complock_preserves_the_previous_request_for_retry_if_restoration_fails() {
+  let setup = Setup::new(&fixture(CURRENT_STOCK));
+  let ctx = setup.ctx();
+  let original = preset_request("synthetic");
+  apply(&ctx, original.clone(), false).unwrap();
+  let pack = PerfApplyRequest {
+    config_id: "complock:1".into(),
+    ..original.clone()
+  };
+  apply_complock(&ctx, pack).unwrap();
+  let missing = PerfContext {
+    game_path: None,
+    ..setup.ctx()
+  };
+  assert!(restore_complock(&missing).is_err());
+  assert_eq!(
+    active_complock(&ctx).unwrap().suspended,
+    Some(original.clone())
+  );
+  assert_eq!(
+    restore_complock(&ctx).unwrap().desired.unwrap().request,
+    original
+  );
+}
+
+#[test]
+fn complock_can_restore_a_preset_removed_from_the_catalog() {
+  let mut setup = Setup::new(&fixture(CURRENT_STOCK));
+  apply(&setup.ctx(), preset_request("synthetic"), false).unwrap();
+  let before = setup.gameinfo();
+  let pack = PerfApplyRequest {
+    config_id: "complock:1".into(),
+    ..preset_request("synthetic")
+  };
+  apply_complock(&setup.ctx(), pack).unwrap();
+  setup.catalog.file.presets.clear();
+  let restored = restore_complock(&setup.ctx()).unwrap();
+  assert!(restored.in_sync);
+  assert_eq!(
+    restored.desired.unwrap().request.config_id,
+    "preset:synthetic"
+  );
+  assert_eq!(setup.gameinfo(), before);
+  setup.replace_gameinfo(&fixture(CURRENT_STOCK));
+  assert_eq!(
+    reapply_desired(&setup.ctx(), HandEdits::Keep),
+    ReapplyOutcome::Applied
+  );
+  assert_eq!(setup.gameinfo(), before);
+  remove(&setup.ctx()).unwrap();
+}

@@ -56,7 +56,7 @@ fn with_context<T>(
 /// [`with_context`] for operations that write gameinfo.gi. The manager lock is
 /// held throughout, as every other gameinfo.gi writer holds it, so their
 /// read-then-write cycles can't interleave and undo each other.
-fn with_write_context<T>(
+pub(super) fn with_write_context<T>(
   app_handle: &AppHandle,
   f: impl FnOnce(&PerfContext) -> Result<T, Error>,
 ) -> Result<T, Error> {

@@ -4,6 +4,7 @@ import { requirementState, unmetRequirements } from "@/lib/mods/requirements";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useModelConflictPrompt } from "@/components/providers/model-conflict";
 import { getMod } from "@/lib/api-client";
+import { component } from "@/lib/complock/selection";
 import logger from "@/lib/logger";
 import { invokeGuarded } from "@/lib/game-guard";
 import { resolveModelConflict } from "@/lib/mods/model-conflict-install";
@@ -44,6 +45,7 @@ export function useModelConflictInstall() {
           queryKey: modDetailQueryKey(remoteId),
           queryFn: () => getMod(remoteId),
           staleTime: STALE_TIME_API,
+          networkMode: "always",
           meta: { skipGlobalErrorHandler: true },
         }),
         new Promise<undefined>((resolve) =>
@@ -174,6 +176,19 @@ export function useModelConflictInstall() {
               );
               return found ? [found] : [];
             });
+          if (component(mod)) {
+            const keep = await confirm({
+              title: t("complock.modelConflict"),
+              body: t("complock.keepConflict", {
+                names:
+                  conflicts.map((other) => other.name).join(", ") ||
+                  ids.join(", "),
+              }),
+              actionButton: t("complock.keepBoth"),
+              cancelButton: t("common.cancel"),
+            });
+            return keep ? "keepBoth" : null;
+          }
           return askModelConflict(mod, conflicts);
         },
         isCurrentProfile,

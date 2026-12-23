@@ -542,11 +542,23 @@ pub struct AppliedOverlay {
   pub hand_edited: Vec<Vec<String>>,
 }
 
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct PresetFallback {
+  pub definition: PerfConfigDefinition,
+  pub credits: Vec<String>,
+}
+
 /// The config the user chose, persisted in the app's data folder.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[ts(export, rename_all = "camelCase")]
 #[serde(rename_all = "camelCase")]
 pub struct DesiredOverlay {
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  #[ts(skip)]
+  pub suspended: Option<PerfApplyRequest>,
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  #[ts(skip)]
+  pub preset_fallback: Option<PresetFallback>,
   pub request: PerfApplyRequest,
   pub rev: String,
   pub applied_at: String,

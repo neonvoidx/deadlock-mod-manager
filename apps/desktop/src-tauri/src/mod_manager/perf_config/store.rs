@@ -62,6 +62,8 @@ mod tests {
 
   fn desired() -> DesiredOverlay {
     DesiredOverlay {
+      suspended: None,
+      preset_fallback: None,
       request: PerfApplyRequest {
         config_id: "preset:test".to_string(),
         name: "Test".to_string(),
